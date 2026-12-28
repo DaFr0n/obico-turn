@@ -1,7 +1,7 @@
 # TURN relay for self-hosted Obico
 
 <p align="center">
-  <img src="assets/obico-turn-icon.png" alt="Coturn project icon" width="160">
+  <img src="assets/icon.svg" alt="Obico TURN icon: relay arrows around a play symbol" width="140">
 </p>
 
 [Coturn](https://github.com/coturn/coturn) as a container image for
@@ -62,6 +62,3 @@ Coturn is copyright (C) 2011, 2012, 2013 Citrix Systems and its
 [contributors](https://github.com/coturn/coturn/blob/master/AUTHORS.md). Its licence is in
 [LICENSE-COTURN](LICENSE-COTURN), and in the image at `/usr/share/licenses/coturn/`. The
 image's labels record the exact upstream image it was built from.
-
-**Icon:** the Coturn project's GitHub avatar. It is used here only to show what
-this image is for, and does not mean that the project is official or endorsed.

@@ -46,7 +46,14 @@ Every image must pass [`test.sh`](test.sh) before it is published.
 
 Never publish `turnserver.conf`: anyone with the secret can use your relay.
 
-## Licence
+## Upstream projects, source and attribution
 
-Coturn has its own [licence](https://github.com/coturn/coturn/blob/master/LICENSE). The
-image labels record the exact upstream image it was built from.
+| Project | Used for | Licence |
+|---|---|---|
+| [Coturn](https://github.com/coturn/coturn) by the Coturn project | The TURN server and [base image](https://hub.docker.com/r/coturn/coturn), unmodified | BSD 3-Clause |
+| [Obico Server](https://github.com/TheSpaghettiDetective/obico-server) by TheSpaghettiDetective | The server this relay is configured for. Not included | AGPL-3.0 |
+
+Coturn is copyright (C) 2011, 2012, 2013 Citrix Systems and its
+[contributors](https://github.com/coturn/coturn/blob/master/AUTHORS.md). Its licence is in
+[LICENSE-COTURN](LICENSE-COTURN), and in the image at `/usr/share/licenses/coturn/`. The
+image's labels record the exact upstream image it was built from.

@@ -1,5 +1,9 @@
 # TURN relay for self-hosted Obico
 
+<p align="center">
+  <img src="assets/icon.svg" alt="Obico TURN icon: relay arrows around a play symbol" width="140">
+</p>
+
 [Coturn](https://github.com/coturn/coturn) as a container image for
 [Obico](https://github.com/TheSpaghettiDetective/obico-server) on Unraid. It lets you
 watch your printer's webcam from outside your home network.

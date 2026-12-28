@@ -1,0 +1,63 @@
+name: Build, test and publish
+
+on:
+  push:
+    branches: ["**"]
+  schedule:
+    - cron: "43 3 * * 1"   # weekly, to pick up upstream releases
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: publish-${{ github.ref }}
+
+env:
+  IMAGE: ghcr.io/dafr0n/obico-turn
+  UPSTREAM: coturn/coturn:latest
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build
+        run: |
+          digest="$(docker buildx imagetools inspect "$UPSTREAM" --format '{{json .Manifest.Digest}}' | tr -d '"')"
+          echo "- built from \`$UPSTREAM@$digest\`" >> "$GITHUB_STEP_SUMMARY"
+          docker build --platform linux/amd64 --build-arg BASE="$UPSTREAM@$digest" -t "$IMAGE:test" \
+            --label org.opencontainers.image.source="https://github.com/${GITHUB_REPOSITORY}" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            --label org.opencontainers.image.base.name="$UPSTREAM" \
+            --label org.opencontainers.image.base.digest="$digest" .
+
+      - name: Test
+        run: bash test.sh "$IMAGE:test"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          version="$(docker run --rm --entrypoint turnserver "$IMAGE:test" --version 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n1)"
+          [ -n "$version" ]
+          case "$GITHUB_REF" in
+            refs/heads/main) tags="latest $version-$(date +%Y%m%d)" ;;
+            *)               tags="$(echo "$GITHUB_REF_NAME" | tr -c 'A-Za-z0-9_.\n-' '-')" ;;
+          esac
+          for tag in $tags; do
+            docker tag "$IMAGE:test" "$IMAGE:$tag"
+            # GitHub's registry sometimes refuses the first push of a new image.
+            docker push "$IMAGE:$tag" || { sleep 20; docker push "$IMAGE:$tag"; }
+            echo "- published \`$IMAGE:$tag\`" >> "$GITHUB_STEP_SUMMARY"
+          done
+          docker logout ghcr.io
+          if docker manifest inspect "$IMAGE:${tags%% *}" >/dev/null 2>&1; then
+            echo "PUBLIC: $IMAGE"
+          else
+            echo "::warning::$IMAGE is private. Make it public in its package settings so that Unraid can pull it."
+          fi

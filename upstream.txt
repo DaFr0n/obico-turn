@@ -1,0 +1,2 @@
+image: coturn/coturn:latest
+digest: sha256:ccdbc51e6f072130b0fc9eebda21f8d026d0a25581746c52557e887818011a3f

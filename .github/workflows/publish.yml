@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 concurrency:
@@ -25,9 +25,27 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Build
+      # Weekly runs stop here when upstream has not changed.
+      - name: Check upstream
+        id: upstream
         run: |
           digest="$(docker buildx imagetools inspect "$UPSTREAM" --format '{{json .Manifest.Digest}}' | tr -d '"')"
+          [ -n "$digest" ]
+          printf 'image: %s\ndigest: %s\n' "$UPSTREAM" "$digest" > "$RUNNER_TEMP/upstream.txt"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "version=$(echo "$digest" | cut -c1-19)" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && cmp -s "$RUNNER_TEMP/upstream.txt" upstream.txt; then
+            echo "Upstream has not changed. Nothing to do." >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build
+        if: steps.upstream.outputs.changed == 'true'
+        env:
+          digest: ${{ steps.upstream.outputs.digest }}
+        run: |
           echo "- built from \`$UPSTREAM@$digest\`" >> "$GITHUB_STEP_SUMMARY"
           docker build --platform linux/amd64 --build-arg BASE="$UPSTREAM@$digest" -t "$IMAGE:test" \
             --label org.opencontainers.image.source="https://github.com/${GITHUB_REPOSITORY}" \
@@ -36,9 +54,11 @@ jobs:
             --label org.opencontainers.image.base.digest="$digest" .
 
       - name: Test
+        if: steps.upstream.outputs.changed == 'true'
         run: bash test.sh "$IMAGE:test"
 
       - name: Publish
+        if: steps.upstream.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -61,3 +81,20 @@ jobs:
           else
             echo "::warning::$IMAGE is private. Make it public in its package settings so that Unraid can pull it."
           fi
+
+      # A real change to the repository, made only when upstream has released something.
+      # It also shows GitHub that the repository is in use: scheduled builds are switched
+      # off after 60 days without a commit.
+      - name: Record the upstream version
+        if: steps.upstream.outputs.changed == 'true' && github.ref == 'refs/heads/main'
+        run: |
+          mv "$RUNNER_TEMP/upstream.txt" upstream.txt
+          git add upstream.txt
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q --author="DaFr0n <62901463+DaFr0n@users.noreply.github.com>" \
+            -m "Record upstream ${{ steps.upstream.outputs.version }}" \
+            -m "Co-Authored-By: Claude <noreply@anthropic.com>"
+          git pull -q --rebase origin main
+          git push -q origin HEAD:main

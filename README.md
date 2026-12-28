@@ -36,7 +36,8 @@ published. It is an unofficial project, not affiliated with Coturn or Obico.
 
 ## Tags
 
-- `latest`: built from `main`, and again every Monday to pick up Coturn releases
+- `latest`: built from `main`. Every Monday it is rebuilt if there is a new upstream
+  image, which [`upstream.txt`](upstream.txt) records
 - Dated versions, such as `4.19.2-20261228`: to stay on, or return to, a known version
 - Branch names: test builds
 
